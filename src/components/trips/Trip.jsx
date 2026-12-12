@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
@@ -262,6 +263,8 @@ export const Trip = () => {
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [printError, setPrintError] = useState("");
 
   const { isPending, isError, data: trip, error, refetch } = useGetTrip(id);
   const legs = trip?.legs ?? [];
@@ -294,21 +297,33 @@ export const Trip = () => {
 
   if (!trip) return null;
   const handleDeleteTrip = async () => {
-    if (!window.confirm(`Delete “${trip.name}”? This permanently removes the trip and its cover photo.`)) return;
+    if (isDeleting) return;
     setIsDeleting(true);
     setDeleteError("");
     try {
       await deleteTrip({ params: { id: trip.tripID } });
+      await queryClient.cancelQueries({ queryKey: ["trips"] });
+      queryClient.setQueriesData({ queryKey: ["trips"] }, (trips) =>
+        trips?.filter((entry) => entry.tripID !== trip.tripID)
+      );
+      void queryClient.invalidateQueries({ queryKey: ["trips"] });
+      queryClient.removeQueries({ queryKey: ["trip", id], exact: true });
       navigate("/trips", { replace: true });
-    } catch {
-      setDeleteError("Unable to delete this trip. Please try again.");
+    } catch (error) {
+      setDeleteError(
+        error.response?.status === 404 || error.response?.status === 405
+          ? "The trip could not be found or the server does not support deleting trips."
+          : "Unable to delete this trip. Please try again."
+      );
+    } finally {
       setIsDeleting(false);
     }
   };
   const printTrip = () => {
+    setPrintError("");
     const printableMarkup = document.querySelector(".trip-print-sheet")?.innerHTML;
     const printWindow = window.open("", "trip-print");
-    if (!printWindow || !printableMarkup) { setDeleteError("Unable to open the print view. Please allow pop-ups and try again."); return; }
+    if (!printWindow || !printableMarkup) { setPrintError("Unable to open the print view. Please allow pop-ups and try again."); return; }
     printWindow.document.write(`<!doctype html><html><head><title>${trip.name} itinerary</title><style>
       @page { margin: 12mm; } body { color:#111827; font-family:Arial,sans-serif; font-size:10pt; } h1 { margin:0; font-size:24pt; } h2 { margin:22px 0 8px; border-bottom:1px solid #cbd5e1; padding-bottom:5px; font-size:15pt; } h3 { margin:16px 0 5px; font-size:12pt; }
       .trip-print-meta { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-top:14px; padding:12px; background:#eff6ff; } .trip-print-meta p { margin:0; } .trip-print-label,.trip-print-item-type { color:#0369a1; font-size:8pt; font-weight:700; letter-spacing:.08em; text-transform:uppercase; }
@@ -338,11 +353,11 @@ export const Trip = () => {
               </div>
               <div className="mt-4 flex flex-wrap gap-2 border-t border-primary/20 pt-4">
                 <UpsertTripCoverImage trip={trip} />
-                <UpsertTrip trip={trip} refetch={refetch} triggerHtml={<div className="rounded-full border border-primary/20 bg-background px-4 py-2 text-sm font-bold text-primary shadow-sm transition hover:bg-primary/5">Edit trip</div>} />
+                <UpsertTrip trip={trip} refetch={refetch} onDelete={handleDeleteTrip} isDeleting={isDeleting} deleteError={deleteError} triggerHtml={<div className="rounded-full border border-primary/20 bg-background px-4 py-2 text-sm font-bold text-primary shadow-sm transition hover:bg-primary/5">Edit trip</div>} />
                 <button type="button" onClick={printTrip} className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-background px-4 py-2 text-sm font-bold text-primary shadow-sm transition hover:bg-primary/5"><Printer className="size-4" />Print</button>
-                <button type="button" onClick={handleDeleteTrip} disabled={isDeleting} className="inline-flex items-center gap-2 rounded-full border border-destructive/25 bg-destructive/5 px-4 py-2 text-sm font-bold text-destructive transition hover:bg-destructive/10 disabled:opacity-60"><Trash2 className="size-4" />{isDeleting ? "Deleting…" : "Delete"}</button>
+                <button type="button" onClick={() => { if (window.confirm(`Delete "${trip.name}" for everyone on this trip? This cannot be undone.`)) void handleDeleteTrip(); }} disabled={isDeleting} className="inline-flex items-center gap-2 rounded-full border border-destructive/25 bg-destructive/5 px-4 py-2 text-sm font-bold text-destructive transition hover:bg-destructive/10 disabled:opacity-60"><Trash2 className="size-4" />{isDeleting ? "Deleting…" : "Delete"}</button>
               </div>
-              {deleteError && <p className="mt-3 text-sm font-medium text-destructive">{deleteError}</p>}
+              {(deleteError || printError) && <p role="alert" className="mt-3 text-sm font-medium text-destructive">{deleteError || printError}</p>}
             </div>
             <div className="flex flex-col items-center justify-between border-l-2 border-dashed border-primary/25 px-2 py-5 text-center">
               <div className="h-20 w-9 bg-[repeating-linear-gradient(90deg,#9d174d_0_2px,transparent_2px_5px,#9d174d_5px_7px,transparent_7px_10px)]" />
