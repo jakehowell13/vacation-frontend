@@ -4,6 +4,9 @@ import { CalendarDays, History, Plane, Plus } from "lucide-react"
 import { Button } from "../ui/button"
 import { Postcard } from "./Postcard"
 import { useState } from "react"
+import { useAuth } from "@/providers/AuthProvider"
+import { TravelWrapped } from "../wrapped/TravelWrapped"
+import { getTravelRecap, localTripDay, tripDay } from "../wrapped/recap"
 
 const formatDate = (dateString) => {
   if (!dateString) return ""
@@ -29,16 +32,21 @@ const getTotalBudget = (trips = []) => {
 export const Trips = () => {
   const [expandedYears, setExpandedYears] = useState([])
   const { isPending, isError, data: trips, error } = useGetTrips();
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-  const upcomingTrips = (trips ?? []).filter((trip) => !trip.endDate || new Date(trip.endDate) >= today).sort((firstTrip, secondTrip) => getStartDateTime(firstTrip) - getStartDateTime(secondTrip))
-  const previousTrips = (trips ?? []).filter((trip) => trip.endDate && new Date(trip.endDate) < today).sort((firstTrip, secondTrip) => getStartDateTime(secondTrip) - getStartDateTime(firstTrip))
+  const { user } = useAuth()
+  const now = new Date()
+  const today = localTripDay(now)
+  const currentYear = now.getFullYear()
+  const upcomingTrips = (trips ?? []).filter((trip) => !(tripDay(trip.endDate) < today)).sort((firstTrip, secondTrip) => getStartDateTime(firstTrip) - getStartDateTime(secondTrip))
+  const previousTrips = (trips ?? []).filter((trip) => tripDay(trip.endDate) < today).sort((firstTrip, secondTrip) => getStartDateTime(secondTrip) - getStartDateTime(firstTrip))
   const previousTripsByYear = previousTrips.reduce((groups, trip) => {
-    const year = new Date(trip.endDate ?? trip.startDate).getFullYear()
+    const year = new Date(tripDay(trip.endDate)).getUTCFullYear()
     groups[year] ??= []
     groups[year].push(trip)
     return groups
   }, {})
+  const featuredRecap = now.getMonth() === 11
+    ? getTravelRecap(previousTripsByYear[currentYear] ?? [], currentYear, user?.id, today)
+    : null
   const tripCount = upcomingTrips.length + previousTrips.length
   const totalBudget = getTotalBudget([...upcomingTrips, ...previousTrips])
   const nextTrip = upcomingTrips[0]
@@ -61,6 +69,13 @@ export const Trips = () => {
           <UpsertTrip triggerHtml={<Button style={{ width: "max-content" }} className="!w-max inline-flex h-10 items-center justify-center gap-2 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm shadow-primary/25 transition hover:bg-primary/85"><Plus className="size-4" />New trip</Button>} />
         </div>
       </section>
+
+      {!isPending && !isError && featuredRecap?.count > 0 && (
+        <section className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-primary/20 bg-linear-to-br from-primary/15 via-background to-background px-5 py-5 text-foreground shadow-sm shadow-primary/10 sm:px-7">
+          <h2 className="text-xl font-black tracking-tight sm:text-2xl">Your {currentYear} in trips</h2>
+          <TravelWrapped year={currentYear} recap={featuredRecap} featured />
+        </section>
+      )}
 
       {isPending && (
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -108,6 +123,7 @@ export const Trips = () => {
             <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
               {Object.entries(previousTripsByYear).sort(([firstYear], [secondYear]) => Number(secondYear) - Number(firstYear)).map(([year, yearTrips]) => {
                 const isExpanded = expandedYears.includes(year)
+                const recap = getTravelRecap(yearTrips, Number(year), user?.id, today)
                 const collageTrips = Array.from({ length: 9 }, (_, index) => yearTrips[index % yearTrips.length])
 
                 return <section key={year} className={`relative ${isExpanded ? "sm:col-span-2 xl:col-span-3" : ""}`}>
@@ -122,6 +138,7 @@ export const Trips = () => {
                     <div className="absolute inset-0 bg-gradient-to-r from-black/60 via-black/20 to-black/45" />
                     <div className="absolute inset-0 grid place-items-center"><div className="text-center text-white drop-shadow-[0_4px_14px_rgb(0_0_0_/_0.55)]"><p className="text-lg font-black uppercase tracking-[0.22em] text-white/80 sm:text-xs sm:tracking-[0.35em]">Postcards from</p><p className="mt-0 text-9xl font-black tracking-[-0.1em] sm:mt-1 sm:text-8xl">{year}</p><p className="mt-1 text-xl font-bold text-white/90 sm:mt-3 sm:text-sm">{isExpanded ? "Hide collection" : `Open ${yearTrips.length} postcard${yearTrips.length === 1 ? "" : "s"}`}</p></div></div>
                   </button>
+                  {recap.count > 0 && <div className="mt-3"><TravelWrapped year={year} recap={recap} /></div>}
                   {isExpanded && <div className="mt-7 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">{yearTrips.map((trip, index) => <div key={trip.tripID} className="transition-transform duration-300 hover:z-10 hover:scale-[1.03]" style={{ transform: `rotate(${[-2, 1.5, -1, 2][index % 4]}deg)` }}><Postcard trip={trip} index={index} /></div>)}</div>}
                 </section>
               })}

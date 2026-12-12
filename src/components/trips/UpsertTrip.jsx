@@ -59,7 +59,7 @@ const AttendeePicker = ({ attendeeIds, onChange, currentUser }) => {
   )
 }
 
-export const UpsertTrip = ({ trip, triggerHtml, refetch }) => {
+export const UpsertTrip = ({ trip, triggerHtml, refetch, onDelete, isDeleting, deleteError }) => {
   const { user: currentUser } = useAuth()
   const [name, setName] = useState(trip?.name)
   const [destination, setDestination] = useState(trip?.location)
@@ -96,5 +96,11 @@ export const UpsertTrip = ({ trip, triggerHtml, refetch }) => {
     mutateAsync().finally(() => { setIsSubmitting(false); refetch?.() })
   }
 
-  return <SharedDialog triggerHtml={triggerHtml ?? <Button className="!w-max inline-flex h-10 items-center justify-center gap-2 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm shadow-primary/25 transition hover:bg-primary/85">Create New Trip</Button>} contentHtml={<div className="mx-auto flex w-full max-w-[800px] flex-col gap-4"><SharedForm formConfig={config} showErrors={showErrors} /><AttendeePicker attendeeIds={attendeeIds} onChange={setAttendeeIds} currentUser={currentUser} /></div>} title={trip ? "Edit Trip" : "Add Trip"} saveFunction={handleSubmit} disableSave={!isValidState || isSubmitting} closeAfterSave />
+  return <SharedDialog triggerHtml={triggerHtml ?? <Button className="!w-max inline-flex h-10 items-center justify-center gap-2 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm shadow-primary/25 transition hover:bg-primary/85">Create New Trip</Button>} contentHtml={<div className="mx-auto flex w-full max-w-[800px] flex-col gap-4"><SharedForm formConfig={config} showErrors={showErrors} /><AttendeePicker attendeeIds={attendeeIds} onChange={setAttendeeIds} currentUser={currentUser} />{deleteError && <p role="alert" className="text-sm text-destructive">{deleteError}</p>}</div>} title={trip ? "Edit Trip" : "Add Trip"} saveFunction={handleSubmit} disableSave={!isValidState || isSubmitting || isDeleting}
+    showDelete={Boolean(onDelete)}
+    deleteFunction={onDelete}
+    deleteText={isDeleting ? "Deleting…" : "Delete trip"}
+    disableDelete={isDeleting || isSubmitting}
+    deleteDescription="This permanently deletes the trip for everyone on it."
+    closeAfterSave />
 }

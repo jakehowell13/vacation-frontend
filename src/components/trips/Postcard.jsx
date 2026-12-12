@@ -1,10 +1,6 @@
-import { useNavigate } from "react-router-dom"
-import { Button } from "../ui/button"
+import { Link } from "react-router-dom"
 
-export const Postcard = ({ trip, smallText = false }) => {
-
-    console.log(trip);
-    const navigate = useNavigate();
+export const Postcard = ({ trip, smallText = false, dateLabel }) => {
 
     const formatDate = (dateString) => {
         if (!dateString) return ""
@@ -35,6 +31,7 @@ export const Postcard = ({ trip, smallText = false }) => {
     ]
     const themeIndex = [...(trip.tripID ?? trip.name ?? "trip")].reduce((total, character) => total + character.charCodeAt(0), 0) % coverThemes.length
     const [base, middle, accent] = coverThemes[themeIndex]
+    const Card = trip.tripID ? Link : "div"
     const destinationInitial = (trip.location || trip.name || "V").trim().charAt(0).toUpperCase()
     const location = trip.location || "Location TBD"
     const locationTextSize = smallText ? 'text-xl' :
@@ -43,18 +40,16 @@ export const Postcard = ({ trip, smallText = false }) => {
         : location.length > 10
             ? "text-4xl sm:text-5xl"
             : "text-5xl sm:text-6xl"
-    const dateRange =
+    const dateRange = dateLabel ?? (
         trip.startDate || trip.endDate
         ? `${formatDate(trip.startDate) || "TBD"} - ${formatDate(trip.endDate) || "TBD"}`
-        : "Dates TBD"
+        : "Dates TBD")
 
     return (
-        <div
-            key={trip.tripID}
-            type="button"
-            className="group relative aspect-[4/3] min-h-50 overflow-hidden rounded-lg border border-white bg-primary/10 text-left shadow-lg shadow-black/20 transition hover:-translate-y-1 hover:shadow-xl hover:shadow-primary/15 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-            onClick={() => navigate(`/trip?id=${trip.tripID}`)}
-            aria-label={`View ${trip.name}`}
+        <Card
+            to={trip.tripID ? `/trip?id=${encodeURIComponent(trip.tripID)}` : undefined}
+            className="group relative block aspect-[4/3] min-h-50 overflow-hidden rounded-lg border border-white bg-primary/10 text-left shadow-lg shadow-black/20 transition hover:-translate-y-1 hover:shadow-xl hover:shadow-primary/15 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            aria-label={trip.tripID ? `View ${trip.name || location}` : undefined}
             >
             {hasImage && (
                 <div
@@ -108,6 +103,6 @@ export const Postcard = ({ trip, smallText = false }) => {
                 {getTripDuration(trip.startDate, trip.endDate)}
                 </p> */}
             </div>
-        </div>
+        </Card>
     )
 }

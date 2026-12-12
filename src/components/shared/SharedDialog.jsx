@@ -23,6 +23,7 @@ export const SharedDialog = ({
     cancelFunction,
     showDelete = false,
     deleteText = 'Delete',
+    deleteDescription = 'This action cannot be undone.',
     showCancel = true,
     cancelText = 'Cancel',
     showSave = true,
@@ -61,7 +62,7 @@ export const SharedDialog = ({
                                         </Button>
                                     }
                                     title="Are you sure?"
-                                    description="This action cannot be undone."
+                                    description={deleteDescription}
                                     confirmFunction={deleteFunction}
                                     isLoading={disableDelete}
                                 />
