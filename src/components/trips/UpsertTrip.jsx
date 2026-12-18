@@ -10,7 +10,7 @@ import { useEffect, useMemo, useState } from "react"
 
 const getProfileName = (profile) => profile?.display_name || profile?.email || "Traveler"
 
-const AttendeePicker = ({ attendeeIds, onChange, currentUser }) => {
+export const AttendeePicker = ({ attendeeIds, onChange, currentUser }) => {
   const [directory, setDirectory] = useState([])
   const [search, setSearch] = useState("")
   const [error, setError] = useState("")
